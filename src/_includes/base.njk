@@ -59,7 +59,10 @@
     </main>
 
     {% include "partials/footer.njk" %}
+    <script>window.SHOPIFY = {{ (shopify or {}) | dump | safe }};</script>
     <script src="/assets/js/site.js" defer></script>
+    <script src="/assets/js/shopify.js" defer></script>
+    <script src="/assets/js/cart.js" defer></script>
     {% if pageJs %}<script src="/assets/js/{{ pageJs }}" defer></script>{% endif %}
 </body>
 </html>
