@@ -28,6 +28,34 @@ const CART_FIELDS = `
   }
 `;
 
+// open for openDays, then closed for closedDays, repeating from firstOpen (a UK date)
+// days are counted in UK time so it always flips at midnight, BST or not
+// returns { open: true, lastDay } or { open: false, opensOn }
+function shopStatus(now) {
+  const w = (window.SHOPIFY || {}).orderWindow;
+  if (!w) return { open: false };
+
+  const ukDay = function (date) {
+    const p = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/London", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(date);
+    const get = function (type) { return Number(p.find(function (x) { return x.type === type; }).value); };
+    return Date.UTC(get("year"), get("month") - 1, get("day")) / 86400000;
+  };
+  const toDate = function (day) { return new Date(day * 86400000).toISOString().slice(0, 10); };
+
+  const today = ukDay(now || new Date());
+  const start = Date.parse(w.firstOpen + "T00:00:00Z") / 86400000;
+  const cycle = w.openDays + w.closedDays;
+
+  if (w.closed || today < start) return { open: false, opensOn: w.closed ? null : toDate(start) };
+
+  const dayInCycle = (today - start) % cycle;
+  const cycleStart = today - dayInCycle;
+  if (dayInCycle < w.openDays) {
+    return { open: true, lastDay: toDate(cycleStart + w.openDays - 1) };
+  }
+  return { open: false, opensOn: toDate(cycleStart + cycle) };
+}
+
 let cart = null;
 // runs changes one at a time so a double tap can't make two carts
 let queue = Promise.resolve();
@@ -94,6 +122,7 @@ async function refreshCart() {
 // called by the product cards with the variant id
 function addToCart(variantId, quantity) {
   return inQueue(async function () {
+    if (!shopStatus().open) throw new Error("Orders are closed right now");
     const lines = [{ merchandiseId: variantId, quantity: quantity || 1 }];
     const id = loadCartId();
 
@@ -164,11 +193,14 @@ function getCart() {
 
 // shopify handles payment from here
 function goToCheckout() {
-  if (cart && cart.checkoutUrl) window.location.href = cart.checkoutUrl;
+  if (shopStatus().open && cart && cart.checkoutUrl) window.location.href = cart.checkoutUrl;
 }
 
-// only loads if they already have a basket
-if (loadCartId()) {
+// a leftover basket from the last window gets cleared
+if (!shopStatus().open) {
+  if (loadCartId()) setCart(null);
+} else if (loadCartId()) {
+  // only loads if they already have a basket
   inQueue(refreshCart).catch(function (error) {
     console.error("Couldn't load the basket:", error);
   });

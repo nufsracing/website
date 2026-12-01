@@ -1,5 +1,11 @@
 {
   "domain": "nufsracing.myshopify.com",
   "storefrontToken": "f5229c62db60584cd25c23b54fc36a4f",
-  "apiVersion": "2026-10"
+  "apiVersion": "2026-10",
+  "orderWindow": {
+    "firstOpen": "2026-11-30",
+    "openDays": 14,
+    "closedDays": 14,
+    "closed": false
+  }
 }
